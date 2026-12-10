@@ -42,9 +42,20 @@ PORT=8222
 
 CFGFILE="sshd_sshproxy"
 CFGFILETEMP="sshd_temp"
-SSHDOPTIONS=("-D -e")
+SSHDOPTIONS=("-D" "-e")
+SSHD=$(command -v sshd)
 
-SSHD=$(which sshd)
+if ${SSHD} -Q key | grep -q "^ssh-mldsa44-ed25519$"; then
+	ALGO="mldsa44-ed25519"
+else
+	ALGO="ed25519"
+fi
+
+if ${SSHD} -Q KexAlgorithms | grep -qx "mlkem768x25519-sha256"; then
+    KEX="mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256"
+else
+    KEX="sntrup761x25519-sha512@openssh.com,curve25519-sha256"
+fi
 
 function check_progs()
 {
@@ -62,14 +73,14 @@ function check_progs()
 
 function create_hostkey()
 {
-	ssh-keygen -t ed25519 -o -f "${HOSTKEY}" -C "sshproxy ${HOSTNAME} - $(date +%Y-%m-%d)" -N ""
+	ssh-keygen -t "${ALGO}" -o -f "${HOSTKEY}" -C "sshproxy ${HOSTNAME} - $(date +%Y-%m-%d)" -N ""
 	chmod 600 "${HOSTKEY}"
 	chmod 600 "${HOSTKEY}.pub"
 }
 
 function create_userkey()
 {
-	ssh-keygen -t ed25519 -a 100 -o -f "${KEYFILE}" -C "${1}" -N "${2}"
+	ssh-keygen -t "${ALGO}" -a 100 -o -f "${KEYFILE}" -C "${1}" -N "${2}"
 	cat "${KEYFILE}.pub" > "${AUTHKEYFILE}"
 	chmod 600 "${KEYFILE}"
 	chmod 600 "${KEYFILE}.pub"
@@ -79,15 +90,16 @@ function create_userkey()
 function prepare_cfg()
 {
 	HOSTKEY=$(readlink -f "${HOSTKEY}")
-	export HOSTKEY=${HOSTKEY}
 	chmod 600 "${HOSTKEY}"
 	
 	AUTHKEYFILE=$(readlink -f "${AUTHKEYFILE}")
 	chmod 600 "${AUTHKEYFILE}"
-	export AUTHKEYFILE=${AUTHKEYFILE}
 	
-	export PORT=${PORT}
-	envsubst < "${CFGFILE}" > "${CFGFILETEMP}"
+	export HOSTKEY AUTHKEYFILE PORT USER ALGO KEX
+	envsubst '${HOSTKEY} ${AUTHKEYFILE} ${PORT} ${USER} ${ALGO} ${KEX}' < "${CFGFILE}" > "${CFGFILETEMP}"
+	chmod 600 "${CFGFILETEMP}"
+
+	"${SSHD}" -t -f "${CFGFILETEMP}"
 }
 
 function stop_sshd()

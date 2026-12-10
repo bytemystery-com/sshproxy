@@ -4,8 +4,8 @@ Website = "https://github.com/bytemystery-com/sshproxy"
 Icon = "assets/icons/icon.png"
 Name = "SshProxy"
 ID = "com.bytemystery.sshproxy"
-Version = "0.3.3"
-Build = 282
+Version = "1.0.0"
+Build = 294
 
 [LinuxAndBSD]
 GenericName = "SshProxy"

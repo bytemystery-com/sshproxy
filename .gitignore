@@ -8,5 +8,6 @@ __debug*
 /doc/server/auth_key
 /doc/server/sshproxy_host*
 /doc/server/sshproxy_user*
+/doc/server/sshd_temp
 
 
